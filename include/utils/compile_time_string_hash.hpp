@@ -75,4 +75,10 @@ template <size_t LEN> constexpr uint32_t ctcrc32(const char (&str)[LEN])
     return detail::crc32<LEN - 1>(str) ^ 0xFFFFFFFF;
 }
 
-#define CONST_ID(VALUE) ctcrc32(#VALUE)
+template <size_t LEN>
+constexpr uint32_t force_const_ctcrc32(const char (&str)[LEN])
+{
+    return ctcrc32<LEN>(str);
+}
+
+#define CONST_ID(VALUE) force_const_ctcrc32(#VALUE)
