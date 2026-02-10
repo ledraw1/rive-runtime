@@ -10,11 +10,7 @@ using namespace rive;
 
 ScriptInputViewModelProperty::~ScriptInputViewModelProperty()
 {
-    auto obj = scriptedObject();
-    if (obj != nullptr)
-    {
-        obj->removeProperty(this);
-    }
+    scriptedObject(nullptr);
 }
 
 void ScriptInputViewModelProperty::decodeDataBindPathIds(

@@ -26,6 +26,10 @@ protected:
     Factory* m_factory;
     // we will delete this when we go out of scope
     std::unique_ptr<FileAssetContents> m_content;
+    // Duplicate content records can appear in some files. Keep ignored records
+    // alive for the duration of import to avoid use-after-free of `this` in the
+    // caller's import loop.
+    std::vector<std::unique_ptr<FileAssetContents>> m_extraContents;
 };
 } // namespace rive
 #endif

@@ -9,11 +9,7 @@ using namespace rive;
 
 ScriptInputString::~ScriptInputString()
 {
-    auto obj = scriptedObject();
-    if (obj != nullptr)
-    {
-        obj->removeProperty(this);
-    }
+    scriptedObject(nullptr);
 }
 
 StatusCode ScriptInputString::import(ImportStack& importStack)

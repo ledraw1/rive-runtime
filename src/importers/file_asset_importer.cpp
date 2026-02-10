@@ -20,9 +20,26 @@ FileAssetImporter::FileAssetImporter(FileAsset* fileAsset,
 void FileAssetImporter::onFileAssetContents(
     std::unique_ptr<FileAssetContents> contents)
 {
-    // we should only ever be called once
-    assert(!m_content);
-    m_content = std::move(contents);
+    // Some production files may include multiple content records for one asset.
+    // Keep the first payload by default and only replace it if the first payload
+    // is empty and a later one contains bytes.
+    if (m_content == nullptr)
+    {
+        m_content = std::move(contents);
+        return;
+    }
+
+    if (contents != nullptr && m_content->bytes().size() == 0 &&
+        contents->bytes().size() > 0)
+    {
+        m_content = std::move(contents);
+        return;
+    }
+
+    if (contents != nullptr)
+    {
+        m_extraContents.push_back(std::move(contents));
+    }
 }
 
 StatusCode FileAssetImporter::resolve()

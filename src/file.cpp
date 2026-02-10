@@ -3,6 +3,7 @@
 #include "rive/runtime_header.hpp"
 #include "rive/animation/animation.hpp"
 #include "rive/artboard_component_list.hpp"
+#include "rive/core/field_types/core_bool_type.hpp"
 #include "rive/core/field_types/core_color_type.hpp"
 #include "rive/core/field_types/core_double_type.hpp"
 #include "rive/core/field_types/core_string_type.hpp"
@@ -168,6 +169,9 @@ static Core* readRuntimeObject(BinaryReader& reader,
                     break;
                 case CoreColorType::id:
                     CoreColorType::deserialize(reader);
+                    break;
+                case CoreBoolType::id:
+                    CoreBoolType::deserialize(reader);
                     break;
             }
         }

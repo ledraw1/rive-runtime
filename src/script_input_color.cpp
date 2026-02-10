@@ -9,11 +9,7 @@ using namespace rive;
 
 ScriptInputColor::~ScriptInputColor()
 {
-    auto obj = scriptedObject();
-    if (obj != nullptr)
-    {
-        obj->removeProperty(this);
-    }
+    scriptedObject(nullptr);
 }
 
 StatusCode ScriptInputColor::import(ImportStack& importStack)

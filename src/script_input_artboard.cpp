@@ -9,11 +9,7 @@ using namespace rive;
 
 ScriptInputArtboard::~ScriptInputArtboard()
 {
-    auto obj = scriptedObject();
-    if (obj != nullptr)
-    {
-        obj->removeProperty(this);
-    }
+    scriptedObject(nullptr);
     m_referencedArtboard = nullptr;
 }
 
