@@ -45,6 +45,72 @@ int GLAD_GL_ANGLE_shader_pixel_local_storage = 0;
 int GLAD_GL_ANGLE_shader_pixel_local_storage_coherent = 0;
 int GLAD_GL_ANGLE_polygon_mode = 0;
 int GLAD_GL_ANGLE_provoking_vertex = 0;
+
+static void set_ANGLE_flags_from_extension_name(const char* ext)
+{
+    if (ext == NULL)
+        return;
+
+    if (strcmp(ext, "GL_ANGLE_base_vertex_base_instance_shader_builtin") == 0)
+    {
+        GLAD_GL_ANGLE_base_vertex_base_instance_shader_builtin = 1;
+    }
+    if (strcmp(ext, "GL_ANGLE_shader_pixel_local_storage") == 0)
+    {
+        GLAD_GL_ANGLE_shader_pixel_local_storage = 1;
+    }
+    else if (strcmp(ext, "GL_ANGLE_shader_pixel_local_storage_coherent") == 0)
+    {
+        GLAD_GL_ANGLE_shader_pixel_local_storage_coherent = 1;
+    }
+    else if (strcmp(ext, "GL_ANGLE_polygon_mode") == 0)
+    {
+        GLAD_GL_ANGLE_polygon_mode = 1;
+    }
+    else if (strcmp(ext, "GL_ANGLE_provoking_vertex") == 0)
+    {
+        GLAD_GL_ANGLE_provoking_vertex = 1;
+    }
+}
+
+static void scan_ANGLE_extensions_from_legacy_string(void)
+{
+    const char* allExtensions = (const char*)glGetString(GL_EXTENSIONS);
+    if (allExtensions == NULL)
+        return;
+
+    const char* extCursor = allExtensions;
+    while (*extCursor != '\0')
+    {
+        while (*extCursor == ' ')
+            ++extCursor;
+
+        if (*extCursor == '\0')
+            break;
+
+        const char* tokenEnd = strchr(extCursor, ' ');
+        if (tokenEnd == NULL)
+        {
+            set_ANGLE_flags_from_extension_name(extCursor);
+            break;
+        }
+
+        const size_t tokenLength = (size_t)(tokenEnd - extCursor);
+        if (tokenLength > 0)
+        {
+            char tokenBuffer[256];
+            if (tokenLength < sizeof(tokenBuffer))
+            {
+                memcpy(tokenBuffer, extCursor, tokenLength);
+                tokenBuffer[tokenLength] = '\0';
+                set_ANGLE_flags_from_extension_name(tokenBuffer);
+            }
+        }
+
+        extCursor = tokenEnd + 1;
+    }
+}
+
 static void load_GL_ANGLE_shader_pixel_local_storage(GLADloadfunc load) {
     if(!GLAD_GL_ANGLE_shader_pixel_local_storage) return;
     glad_glFramebufferMemorylessPixelLocalStorageANGLE = (PFNGLFRAMEBUFFERMEMORYLESSPIXELLOCALSTORAGEANGLEPROC)load("glFramebufferMemorylessPixelLocalStorageANGLE");
@@ -70,6 +136,11 @@ int gladLoadCustomLoader(GLADloadfunc load) {
     int ret = gladLoadGLES2(load);
 
     const char* version = (const char*)glGetString(GL_VERSION);
+    if (version == NULL)
+    {
+        return 0;
+    }
+
     GLAD_GL_version_es = strstr(version, "OpenGL ES") != NULL;
     if (GLAD_GL_version_es)
     {
@@ -88,32 +159,23 @@ int gladLoadCustomLoader(GLADloadfunc load) {
 #endif
     }
 
-    GLint extensionCount;
-    glGetIntegerv(GL_NUM_EXTENSIONS, &extensionCount);
-    for (int i = 0; i < extensionCount; ++i)
+    int supportsStringi = GLAD_GL_version_es
+                              || GLAD_IS_GL_VERSION_AT_LEAST(3, 0);
+    if (supportsStringi && glGetStringi != NULL)
     {
-        const char* ext = (const char*)glGetStringi(GL_EXTENSIONS, i);
-        if (strcmp(ext, "GL_ANGLE_base_vertex_base_instance_shader_builtin") == 0)
+        GLint extensionCount = 0;
+        glGetIntegerv(GL_NUM_EXTENSIONS, &extensionCount);
+        for (int i = 0; i < extensionCount; ++i)
         {
-            GLAD_GL_ANGLE_base_vertex_base_instance_shader_builtin = 1;
-        }
-        if (strcmp(ext, "GL_ANGLE_shader_pixel_local_storage") == 0)
-        {
-            GLAD_GL_ANGLE_shader_pixel_local_storage = 1;
-        }
-        else if (strcmp(ext, "GL_ANGLE_shader_pixel_local_storage_coherent") == 0)
-        {
-            GLAD_GL_ANGLE_shader_pixel_local_storage_coherent = 1;
-        }
-        else if (strcmp(ext, "GL_ANGLE_polygon_mode") == 0)
-        {
-            GLAD_GL_ANGLE_polygon_mode = 1;
-        }
-        else if (strcmp(ext, "GL_ANGLE_provoking_vertex") == 0)
-        {
-            GLAD_GL_ANGLE_provoking_vertex = 1;
+            const char* ext = (const char*)glGetStringi(GL_EXTENSIONS, i);
+            set_ANGLE_flags_from_extension_name(ext);
         }
     }
+    else
+    {
+        scan_ANGLE_extensions_from_legacy_string();
+    }
+
     load_GL_ANGLE_shader_pixel_local_storage(load);
     load_GL_ANGLE_polygon_mode(load);
     load_GL_ANGLE_provoking_vertex(load);
