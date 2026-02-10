@@ -2577,11 +2577,14 @@ std::unique_ptr<RenderContext> RenderContextGLImpl::MakeContext(
     }
     else
     {
-        if (!capabilities.isContextVersionAtLeast(4, 2))
+        // JUCE on macOS exposes a core profile context (3.2+) rather than 4.2.
+        // The renderer has extension-based feature checks and fallback paths
+        // below, so allow desktop GL 3.2+ here.
+        if (!capabilities.isContextVersionAtLeast(3, 2))
         {
             fprintf(stderr,
                     "OpenGL %i.%i not supported. Minimum supported version is "
-                    "4.2.\n",
+                    "3.2.\n",
                     capabilities.contextVersionMajor,
                     capabilities.contextVersionMinor);
             return nullptr;
