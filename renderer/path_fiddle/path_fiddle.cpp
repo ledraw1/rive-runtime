@@ -106,6 +106,14 @@ static int horzRepeat = 0;
 static int upRepeat = 0;
 static int downRepeat = 0;
 
+// SB-684 Stage 1 — headless screenshot support.
+// Enabled when --screenshot PATH is passed. Renders exitFrame frames,
+// reads back the final frame's pixels, writes a PPM (P6) file, and exits.
+static std::string screenshotPath;
+static int exitFrame = -1; // -1 disables auto-exit
+static int currentFrame = 0;
+static std::string artboardName; // empty = artboardDefault()
+
 rcp<File> rivFile;
 std::vector<std::unique_ptr<Artboard>> artboards;
 std::vector<std::unique_ptr<Scene>> scenes;
@@ -125,7 +133,16 @@ static void make_scenes(size_t count)
     {
         // Tip: you can change the artboard shown here
         // auto artboard = rivFile->artboardAt(2);
-        auto artboard = rivFile->artboardDefault();
+        auto artboard = artboardName.empty()
+                            ? rivFile->artboardDefault()
+                            : rivFile->artboardNamed(artboardName);
+        if (artboard == nullptr)
+        {
+            fprintf(stderr,
+                    "Error: could not find artboard '%s' in riv file\n",
+                    artboardName.c_str());
+            std::exit(2);
+        }
         std::unique_ptr<Scene> scene;
         if (stateMachine >= 0)
         {
@@ -657,6 +674,22 @@ int main(int argc, const char** argv)
         {
             options.gpuNameFilter = "integrated";
         }
+        else if (!strcmp(argv[i], "--screenshot") && i + 1 < argc)
+        {
+            // SB-684 Stage 1: write a PPM of the final frame and exit.
+            screenshotPath = argv[++i];
+            options.enableReadPixels = true;
+            if (exitFrame < 0)
+                exitFrame = 10; // default: render 10 frames then dump.
+        }
+        else if (!strcmp(argv[i], "--exit-frame") && i + 1 < argc)
+        {
+            exitFrame = atoi(argv[++i]);
+        }
+        else if (!strcmp(argv[i], "--artboard") && i + 1 < argc)
+        {
+            artboardName = argv[++i];
+        }
         else if (!strncmp(argv[i], "--", 2))
         {
             fprintf(stderr, "Unknown command-line option %s\n", argv[i]);
@@ -1058,7 +1091,47 @@ void riveMainLoop()
         }
     }
 
-    fiddleContext->end(window);
+    // SB-684 Stage 1: when screenshot mode is active, on the target frame
+    // read back pixels and write a PPM, then signal the window to close.
+    ++currentFrame;
+    const bool dumpFrame =
+        exitFrame > 0 && currentFrame == exitFrame && !screenshotPath.empty();
+    std::vector<uint8_t> pixelDump;
+    fiddleContext->end(window, dumpFrame ? &pixelDump : nullptr);
+    if (dumpFrame)
+    {
+        FILE* fp = fopen(screenshotPath.c_str(), "wb");
+        if (fp == nullptr)
+        {
+            fprintf(stderr,
+                    "Error: could not open screenshot path '%s'\n",
+                    screenshotPath.c_str());
+            std::exit(3);
+        }
+        fprintf(fp, "P6\n%d %d\n255\n", width, height);
+        // pixelDump is RGBA with a Y-flip already applied by
+        // fiddle_context_metal.mm (a legacy GL-convention flip). For PPM we
+        // want top-left origin; iterate rows in reverse to undo the flip.
+        const size_t rowBytes = (size_t)width * 4;
+        for (size_t y = 0; y < (size_t)height; ++y)
+        {
+            size_t srcRow = (size_t)height - 1 - y;
+            const uint8_t* line = &pixelDump[srcRow * rowBytes];
+            for (size_t x = 0; x < (size_t)width; ++x)
+            {
+                fputc(line[x * 4 + 0], fp);
+                fputc(line[x * 4 + 1], fp);
+                fputc(line[x * 4 + 2], fp);
+            }
+        }
+        fclose(fp);
+        fprintf(stderr,
+                "SB-684: wrote screenshot %s (%dx%d)\n",
+                screenshotPath.c_str(),
+                width,
+                height);
+        glfwSetWindowShouldClose(window, GLFW_TRUE);
+    }
 
     if (rivFile)
     {

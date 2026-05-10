@@ -59,6 +59,12 @@ if not _OPTIONS['with-webgpu'] then
         do
             links({ 'libjpeg' })
         end
+        -- SB-684 Stage 1: link Luau when scripting is enabled so path_fiddle
+        -- exercises the scripting VM.
+        filter({ 'options:with_rive_scripting' })
+        do
+            links({ 'luau_vm' })
+        end
         filter({})
 
         if _OPTIONS['with_vulkan'] then
